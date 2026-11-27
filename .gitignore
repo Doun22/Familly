@@ -1,0 +1,13 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+# Fichiers sensibles : ne jamais les publier dans un dépôt public
+*.jks
+*.keystore
+keystore.properties

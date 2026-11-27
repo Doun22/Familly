@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Familly</string>
+    <string name="widget_description">Agenda du jour et liste de courses</string>
+</resources>

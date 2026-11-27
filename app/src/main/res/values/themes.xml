@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Familly" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/splash</item>
+    </style>
+    <color name="splash">#FFF7F5FC</color>
+</resources>

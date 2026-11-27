@@ -1,0 +1,107 @@
+rules_version = '2';
+
+// Règles de sécurité de Familly.
+// À copier dans la console Firebase : Firestore Database > Règles > Publier.
+//
+// Principes :
+//  - seuls les membres d'une famille lisent ses données ;
+//  - un parent voit et modifie tout ;
+//  - un enfant ne voit que les agendas et listes dont le champ childAccess contient son identifiant ;
+//  - la personne fêtée ne voit jamais les idées cadeaux de son propre anniversaire.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function famDoc(fid) { return get(/databases/$(database)/documents/families/$(fid)).data; }
+    function isMember(fid) { return signedIn() && request.auth.uid in famDoc(fid).members; }
+    function isParent(fid) { return isMember(fid) && famDoc(fid).members[request.auth.uid].role == 'parent'; }
+    function canSee(fid, access) { return isParent(fid) || (isMember(fid) && request.auth.uid in access); }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if isParent(request.resource.data.familyId);
+      allow delete: if isParent(resource.data.familyId);
+    }
+
+    match /families/{fid} {
+      // Rejoindre une famille : on ne peut ajouter que soi-même, avec le rôle prévu par un code valide.
+      function joining() {
+        let me = request.resource.data.members[request.auth.uid];
+        let inv = get(/databases/$(database)/documents/invites/$(me.inviteCode)).data;
+        return signedIn()
+          && !(request.auth.uid in resource.data.members)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
+          && inv.familyId == fid
+          && inv.role == me.role
+          && inv.expiresAt > request.time.toMillis();
+      }
+
+      allow read: if isMember(fid);
+      allow create: if signedIn()
+        && request.resource.data.members.keys().hasOnly([request.auth.uid])
+        && request.resource.data.members[request.auth.uid].role == 'parent';
+      allow update: if isParent(fid)
+        || (isMember(fid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['categoryOverrides']))
+        || joining();
+      allow delete: if false;
+
+      match /calendars/{cid} {
+        allow read: if canSee(fid, resource.data.childAccess);
+        allow write: if isParent(fid);
+      }
+
+      match /events/{eid} {
+        function calAccess(cid) {
+          return get(/databases/$(database)/documents/families/$(fid)/calendars/$(cid)).data.childAccess;
+        }
+        allow read: if canSee(fid, resource.data.childAccess);
+        allow create, update: if isParent(fid)
+          || (isMember(fid)
+              && request.auth.uid in calAccess(request.resource.data.calendarId)
+              && request.resource.data.childAccess == calAccess(request.resource.data.calendarId));
+        allow delete: if isParent(fid)
+          || (isMember(fid) && request.auth.uid in resource.data.childAccess && resource.data.createdBy == request.auth.uid);
+      }
+
+      match /lists/{lid} {
+        allow read: if canSee(fid, resource.data.childAccess);
+        allow write: if isParent(fid);
+
+        match /items/{iid} {
+          allow read, write: if canSee(fid, get(/databases/$(database)/documents/families/$(fid)/lists/$(lid)).data.childAccess);
+        }
+      }
+
+      match /recipes/{rid} { allow read, write: if isMember(fid); }
+      match /meals/{mid} { allow read, write: if isMember(fid); }
+
+      match /birthdays/{bid} {
+        allow read, write: if isMember(fid);
+
+        match /gifts/{gid} {
+          allow read, write: if isMember(fid)
+            && request.auth.uid != get(/databases/$(database)/documents/families/$(fid)/birthdays/$(bid)).data.memberUid;
+        }
+      }
+
+      match /chores/{chid} {
+        allow read: if isMember(fid);
+        allow create: if isParent(fid);
+        allow update: if isMember(fid);
+        // Une tâche ponctuelle disparaît quand elle est faite, y compris par un enfant.
+        allow delete: if isParent(fid) || (isMember(fid) && resource.data.recurrence == 'none');
+      }
+
+      match /choreLog/{logid} {
+        allow read: if isMember(fid);
+        allow create: if isMember(fid) && (request.resource.data.uid == request.auth.uid || isParent(fid));
+        allow delete: if isParent(fid);
+      }
+    }
+  }
+}
