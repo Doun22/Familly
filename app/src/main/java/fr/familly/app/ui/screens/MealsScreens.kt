@@ -372,8 +372,9 @@ fun RecipeDetailScreen(nav: NavHostController, recipeId: String) {
                 }
             }
             items(r.ingredients) { ing ->
-                val q = ing.quantity?.let { IngredientParser.formatQuantity(Math.round(it * factor * 100) / 100.0, ing.unit) }
-                Text(if (q != null) "• $q ${ing.name}" else "• ${ing.raw}", Modifier.padding(horizontal = 24.dp, vertical = 3.dp))
+                val text = if (ing.quantity == null) ing.raw
+                else IngredientParser.formatLine(Math.round(ing.quantity * factor * 100) / 100.0, ing.unit, ing.name)
+                Text("• $text", Modifier.padding(horizontal = 24.dp, vertical = 3.dp))
             }
             item { SectionTitle("Préparation") }
             items(r.steps.size) { i ->

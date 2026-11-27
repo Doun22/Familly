@@ -113,16 +113,7 @@ private fun MainScaffold(snackbar: SnackbarHostState, pending: PendingNav?, onPe
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            if (showBar) NavigationBar {
-                TABS.forEach { tab ->
-                    NavigationBarItem(
-                        selected = current == tab.route,
-                        onClick = { nav.goTab(tab.route) },
-                        icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(tab.label) },
-                    )
-                }
-            }
+            if (showBar) FamillyBottomBar(current) { nav.goTab(it) }
         },
     ) { padding ->
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
@@ -154,6 +145,21 @@ private fun MainScaffold(snackbar: SnackbarHostState, pending: PendingNav?, onPe
             composable("chores") { ChoresScreen(nav) }
             composable("family") { FamilyScreen(nav) }
             composable("settings") { SettingsScreen(nav) }
+        }
+    }
+}
+
+/** Barre d'onglets du bas. */
+@Composable
+fun FamillyBottomBar(current: String?, onSelect: (String) -> Unit) {
+    NavigationBar {
+        TABS.forEach { tab ->
+            NavigationBarItem(
+                selected = current == tab.route,
+                onClick = { onSelect(tab.route) },
+                icon = { Icon(tab.icon, contentDescription = null) },
+                label = { Text(tab.label) },
+            )
         }
     }
 }

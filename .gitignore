@@ -11,3 +11,5 @@ captures/
 *.jks
 *.keystore
 keystore.properties
+# Captures générées par Paparazzi
+app/src/test/snapshots/

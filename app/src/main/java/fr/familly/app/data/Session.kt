@@ -43,9 +43,9 @@ sealed interface SessionState {
 
 val MEMBER_COLORS = listOf(0xFF1E88E5, 0xFFE53935, 0xFF43A047, 0xFF8E24AA, 0xFFFB8C00, 0xFF00897B, 0xFFD81B60)
 
-class SessionRepository(private val context: Context) {
-    private val auth = FirebaseAuth.getInstance()
-    private val db = FirebaseFirestore.getInstance()
+open class SessionRepository(private val context: Context) {
+    private val auth by lazy { FirebaseAuth.getInstance() }
+    private val db by lazy { FirebaseFirestore.getInstance() }
 
     val currentUid: String? get() = auth.currentUser?.uid
 

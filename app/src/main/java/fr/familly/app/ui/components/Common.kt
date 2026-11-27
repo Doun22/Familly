@@ -206,5 +206,8 @@ fun VSpace(h: Int) = Spacer(Modifier.height(h.dp))
 @Composable
 fun <T> rememberFlow(vararg keys: Any?, initial: T, factory: () -> kotlinx.coroutines.flow.Flow<T>): androidx.compose.runtime.State<T> {
     val flow = remember(*keys) { factory() }
-    return flow.collectAsStateWithLifecycle(initial)
+    // Un StateFlow fournit sa valeur dès la première image (utile pour les aperçus).
+    @Suppress("UNCHECKED_CAST")
+    val first = (flow as? kotlinx.coroutines.flow.StateFlow<T>)?.value ?: initial
+    return flow.collectAsStateWithLifecycle(first)
 }

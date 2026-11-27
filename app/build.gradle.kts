@@ -5,6 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.gms.google-services")
+    id("app.cash.paparazzi")
 }
 
 // Signature : les valeurs viennent soit de keystore.properties (en local),

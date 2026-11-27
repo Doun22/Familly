@@ -31,13 +31,15 @@ import java.time.LocalDate
  * (champ childAccess) : les requêtes sont filtrées ici ET verrouillées par les
  * règles de sécurité Firestore (fichier firestore.rules).
  */
-class FamilyRepository(
+open class FamilyRepository(
     val familyId: String,
     val uid: String,
     val role: Role,
-    private val db: FirebaseFirestore = FirebaseFirestore.getInstance(),
+    private val dbOverride: FirebaseFirestore? = null,
 ) {
-    private val fam = db.collection("families").document(familyId)
+    // Initialisation paresseuse : permet de créer un dépôt factice (aperçus) sans Firebase.
+    private val db by lazy { dbOverride ?: FirebaseFirestore.getInstance() }
+    private val fam by lazy { db.collection("families").document(familyId) }
     private val isParent get() = role == Role.PARENT
 
     val calendarsRef: CollectionReference get() = fam.collection("calendars")
@@ -67,8 +69,8 @@ class FamilyRepository(
 
     // ---------- Agendas & événements ----------
 
-    fun calendars() = visible(calendarsRef).flow { it.toCalendar() }
-    fun events() = visible(eventsRef).flow { it.toEvent() }
+    open fun calendars() = visible(calendarsRef).flow { it.toCalendar() }
+    open fun events() = visible(eventsRef).flow { it.toEvent() }
 
     suspend fun calendarsOnce() = visible(calendarsRef).get().await().documents.map { it.toCalendar() }
     suspend fun eventsOnce() = visible(eventsRef).get().await().documents.map { it.toEvent() }
@@ -117,9 +119,9 @@ class FamilyRepository(
     // ---------- Listes ----------
 
     // Pas de orderBy côté serveur : il exigerait un index composite pour la requête enfant.
-    fun lists() = visible(listsRef).flow { it.toFamilyList() }
+    open fun lists() = visible(listsRef).flow { it.toFamilyList() }
     suspend fun listsOnce() = visible(listsRef).get().await().documents.map { it.toFamilyList() }.sortedBy { it.createdAt }
-    fun items(listId: String) = itemsRef(listId).flow { it.toItem() }
+    open fun items(listId: String) = itemsRef(listId).flow { it.toItem() }
     suspend fun itemsOnce(listId: String) = itemsRef(listId).get().await().documents.map { it.toItem() }
 
     suspend fun saveList(list: FamilyList): String {
@@ -190,7 +192,7 @@ class FamilyRepository(
 
     // ---------- Recettes & repas ----------
 
-    fun recipes() = recipesRef.flow { it.toRecipe() }
+    open fun recipes() = recipesRef.flow { it.toRecipe() }
     suspend fun recipe(id: String): Recipe? = recipesRef.document(id).get().await().takeIf { it.exists() }?.toRecipe()
 
     suspend fun saveRecipe(r: Recipe): String {
@@ -204,7 +206,7 @@ class FamilyRepository(
 
     suspend fun deleteRecipe(id: String) { recipesRef.document(id).delete().await() }
 
-    fun meals(from: String, to: String) =
+    open fun meals(from: String, to: String) =
         mealsRef.whereGreaterThanOrEqualTo("date", from).whereLessThanOrEqualTo("date", to).flow { it.toMeal() }
 
     suspend fun mealsOnce(from: String, to: String) =
@@ -222,7 +224,7 @@ class FamilyRepository(
 
     // ---------- Anniversaires & cadeaux ----------
 
-    fun birthdays() = birthdaysRef.flow { it.toBirthday() }
+    open fun birthdays() = birthdaysRef.flow { it.toBirthday() }
     suspend fun birthdaysOnce() = birthdaysRef.get().await().documents.map { it.toBirthday() }
 
     suspend fun saveBirthday(b: Birthday): String {
@@ -240,7 +242,7 @@ class FamilyRepository(
         birthdaysRef.document(id).delete().await()
     }
 
-    fun gifts(birthdayId: String) = birthdaysRef.document(birthdayId).collection("gifts").flow { it.toGift() }
+    open fun gifts(birthdayId: String) = birthdaysRef.document(birthdayId).collection("gifts").flow { it.toGift() }
 
     suspend fun saveGift(birthdayId: String, g: GiftIdea) {
         val col = birthdaysRef.document(birthdayId).collection("gifts")
@@ -254,9 +256,9 @@ class FamilyRepository(
 
     // ---------- Tâches ménagères ----------
 
-    fun chores() = choresRef.flow { it.toChore() }
+    open fun chores() = choresRef.flow { it.toChore() }
     suspend fun choresOnce() = choresRef.get().await().documents.map { it.toChore() }
-    fun choreLog(sinceMillis: Long) = choreLogRef.whereGreaterThanOrEqualTo("doneAt", sinceMillis).flow { it.toChoreLog() }
+    open fun choreLog(sinceMillis: Long) = choreLogRef.whereGreaterThanOrEqualTo("doneAt", sinceMillis).flow { it.toChoreLog() }
 
     suspend fun saveChore(c: Chore) {
         val ref = if (c.id.isEmpty()) choresRef.document() else choresRef.document(c.id)

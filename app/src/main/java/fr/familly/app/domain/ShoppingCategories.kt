@@ -119,11 +119,15 @@ object ShoppingCategories {
         val n = IngredientParser.normalize(text)
         if (n.isEmpty()) return OTHER
         overrides[n]?.let { return it }
+        // En français, le mot principal vient en tête ("glace vanille", "jus d'orange") :
+        // on retient le mot-clé trouvé le plus tôt, puis le plus long ("pomme de terre" > "pomme").
         val padded = " $n "
+        var best: Pair<Int, String>? = null
         for ((kw, cat) in SORTED) {
-            if (padded.contains(" $kw ")) return cat
+            val i = padded.indexOf(" $kw ")
+            if (i >= 0 && (best == null || i < best.first)) best = i to cat
         }
-        return OTHER
+        return best?.second ?: OTHER
     }
 
     /** Ordre des rayons pour un magasin, en complétant avec les rayons manquants. */

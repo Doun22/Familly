@@ -24,12 +24,12 @@ private val Dark = darkColorScheme(
 
 /** Thème : couleurs du fond d'écran du téléphone (Android 12+), sinon palette indigo / corail. */
 @Composable
-fun FamillyTheme(content: @Composable () -> Unit) {
+fun FamillyTheme(dynamic: Boolean = true, content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val ctx = LocalContext.current
     val scheme = when {
-        Build.VERSION.SDK_INT >= 31 && dark -> dynamicDarkColorScheme(ctx)
-        Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(ctx)
+        dynamic && Build.VERSION.SDK_INT >= 31 && dark -> dynamicDarkColorScheme(ctx)
+        dynamic && Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(ctx)
         dark -> Dark
         else -> Light
     }

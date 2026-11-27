@@ -53,6 +53,11 @@ class IngredientParserTest {
         assertNull(i.quantity); assertEquals("Sel", i.name)
     }
     @Test fun parenthesesRemoved() { assertEquals("tomates", p("4 tomates (bien mûres)").name) }
+    @Test fun formatLine() {
+        assertEquals("200 g de lardons", IngredientParser.formatLine(200.0, "g", "lardons"))
+        assertEquals("2 c. à soupe d'huile d'olive", IngredientParser.formatLine(2.0, "c. à soupe", "huile d'olive"))
+        assertEquals("3 œufs", IngredientParser.formatLine(3.0, "", "œufs"))
+    }
     @Test fun normalize() {
         assertEquals("oeuf", IngredientParser.normalize("Œufs"))
         assertEquals("pomme de terre", IngredientParser.normalize("Pommes de terre"))
@@ -73,6 +78,10 @@ class CategoriesTest {
         assertEquals("boulangerie", c("baguette"))
         assertEquals("epicerie_salee", c("spaghetti"))
         assertEquals("autre", c("truc inconnu"))
+        assertEquals("surgeles", c("Glace vanille"))
+        assertEquals("boissons", c("Jus d'orange"))
+        assertEquals("epicerie_sucree", c("Sucre glace"))
+        assertEquals("poissonnerie", c("Filet de saumon"))
     }
     @Test fun overrideWins() {
         val o = mapOf(IngredientParser.normalize("Mozzarella") to "traiteur")

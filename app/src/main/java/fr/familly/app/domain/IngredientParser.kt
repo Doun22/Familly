@@ -116,6 +116,16 @@ object IngredientParser {
         }
     }
 
+    /** "200 g" + "lardons" -> "200 g de lardons" ; "20 cl" + "huile" -> "20 cl d'huile" ; "3" + "œufs" -> "3 œufs". */
+    fun formatLine(q: Double?, unit: String, name: String): String {
+        if (q == null) return name
+        val qty = formatQuantity(q, unit)
+        if (unit.isEmpty()) return "$qty $name"
+        val first = name.trim().firstOrNull()?.lowercaseChar()
+        val elide = first != null && (first in "aeiouyhàâéèêëîïôœûù")
+        return if (elide) "$qty d'$name" else "$qty de $name"
+    }
+
     fun formatQuantity(q: Double?, unit: String): String {
         if (q == null) return unit
         val num = if (q == Math.floor(q)) q.toLong().toString()

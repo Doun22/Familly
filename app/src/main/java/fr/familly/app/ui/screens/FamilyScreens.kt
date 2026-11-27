@@ -274,7 +274,7 @@ fun ChoresScreen(nav: NavHostController) {
                         val totals = log.groupBy { it.uid }.mapValues { e -> e.value.sumOf { it.points } }
                         family.members.values.sortedByDescending { totals[it.uid] ?: 0 }.forEach { m ->
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-                                ColorDot(m.color); Text(m.name, Modifier.weight(1f).padding(start = 8.dp)); Text("${totals[m.uid] ?: 0} pts", fontWeight = FontWeight.Bold)
+                                ColorDot(m.color); Text(m.name, Modifier.weight(1f).padding(start = 8.dp)); val pts = totals[m.uid] ?: 0; Text("$pts pt" + if (pts > 1) "s" else "", fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -292,10 +292,10 @@ fun ChoresScreen(nav: NavHostController) {
                             headlineContent = { Text(c.title) },
                             supportingContent = {
                                 val dueText = runCatching { Formats.dayShort(LocalDate.parse(c.nextDue)) }.getOrDefault("")
-                                Text(listOf(who?.name ?: "Personne", c.recurrence.label.lowercase(), if (due) "" else dueText, "${c.points} pt").filter { it.isNotBlank() }.joinToString(" · "))
+                                Text(listOf(who?.name ?: "Personne", c.recurrence.label.lowercase(), if (due) "" else dueText, "${c.points} pt" + if (c.points > 1) "s" else "").filter { it.isNotBlank() }.joinToString(" · "))
                             },
                             leadingContent = {
-                                Checkbox(false, onCheckedChange = { action("Bravo ! +${c.points} pt") { repo.completeChore(c) } })
+                                Checkbox(false, onCheckedChange = { action("Bravo ! +${c.points} pt" + if (c.points > 1) "s" else "") { repo.completeChore(c) } })
                             },
                             trailingContent = { who?.let { ColorDot(it.color, 14) } },
                             modifier = if (app.session.isParent) Modifier.clickable { editing = c } else Modifier,
