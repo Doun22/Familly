@@ -7,6 +7,7 @@ rules_version = '2';
 //  - seuls les membres d'une famille lisent ses données ;
 //  - un parent voit et modifie tout ;
 //  - un enfant ne voit que les agendas et listes dont le champ childAccess contient son identifiant ;
+//  - un enfant peut créer ses propres listes, que les parents voient aussi ;
 //  - la personne fêtée ne voit jamais les idées cadeaux de son propre anniversaire.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -70,7 +71,20 @@ service cloud.firestore {
 
       match /lists/{lid} {
         allow read: if canSee(fid, resource.data.childAccess);
-        allow write: if isParent(fid);
+        // Un parent gère toutes les listes.
+        // Un enfant peut créer sa propre liste (visible par lui et par les parents),
+        // la renommer ou changer l'ordre des rayons, et la supprimer.
+        // Il ne peut ni changer son auteur ni modifier qui la voit.
+        allow create: if isParent(fid)
+          || (isMember(fid)
+              && request.resource.data.createdBy == request.auth.uid
+              && request.resource.data.childAccess == [request.auth.uid]);
+        allow update: if isParent(fid)
+          || (isMember(fid)
+              && resource.data.createdBy == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'storeOrder']));
+        allow delete: if isParent(fid)
+          || (isMember(fid) && resource.data.createdBy == request.auth.uid);
 
         match /items/{iid} {
           allow read, write: if canSee(fid, get(/databases/$(database)/documents/families/$(fid)/lists/$(lid)).data.childAccess);

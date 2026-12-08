@@ -126,7 +126,10 @@ open class FamilyRepository(
 
     suspend fun saveList(list: FamilyList): String {
         val ref = if (list.id.isEmpty()) listsRef.document() else listsRef.document(list.id)
+        // Une liste créée par un enfant doit contenir son identifiant, sinon il ne pourrait plus la lire.
+        val access = if (list.id.isEmpty() && !isParent) (list.childAccess + uid).distinct() else list.childAccess
         ref.set(list.copy(
+            childAccess = access,
             createdBy = list.createdBy.ifEmpty { uid },
             createdAt = if (list.createdAt == 0L) System.currentTimeMillis() else list.createdAt,
         ).toMap()).await()

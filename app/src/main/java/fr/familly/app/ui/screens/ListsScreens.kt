@@ -69,6 +69,7 @@ import fr.familly.app.domain.ShoppingCategories
 import fr.familly.app.model.FamilyList
 import fr.familly.app.model.ListItem as Item
 import fr.familly.app.model.ListType
+import fr.familly.app.model.Role
 import fr.familly.app.ui.components.ConfirmDialog
 import fr.familly.app.ui.components.EmptyState
 import fr.familly.app.ui.components.LocalApp
@@ -88,37 +89,44 @@ fun ListsScreen(nav: NavHostController) {
     Scaffold(
         topBar = { TopAppBar(title = { Text("Listes") }) },
         floatingActionButton = {
-            if (app.session.isParent) FloatingActionButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, "Nouvelle liste") }
+            FloatingActionButton(onClick = { creating = true }) { Icon(Icons.Filled.Add, "Nouvelle liste") }
         },
     ) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize()) {
-            if (lists.isEmpty()) item { EmptyState("📝", "Aucune liste", if (app.session.isParent) "Crée ta première liste avec +." else "Un parent peut partager une liste avec toi.") }
+            if (lists.isEmpty()) item { EmptyState("📝", "Aucune liste", if (app.session.isParent) "Crée ta première liste avec +." else "Crée ta liste avec +, ou demande à un parent de t'en partager une.") }
             items(lists.sortedBy { it.createdAt }, key = { it.id }) { l ->
                 ListRowWithCount(l) { nav.navigate("list/${l.id}") }
                 HorizontalDivider()
             }
         }
     }
-    if (creating) NewListDialog(onDismiss = { creating = false }) { name, type ->
+    if (creating) NewListDialog(childNote = !app.session.isParent, onDismiss = { creating = false }) { name, type ->
         action { repo.saveList(FamilyList(name = name, type = type, storeOrder = if (type == ListType.SHOPPING) ShoppingCategories.defaultOrder else emptyList())) }
     }
 }
 
 @Composable
 private fun ListRowWithCount(list: FamilyList, onClick: () -> Unit) {
-    val repo = LocalApp.current.repo
+    val app = LocalApp.current
+    val repo = app.repo
     val items by rememberFlow(repo, list.id, initial = emptyList()) { repo.items(list.id) }
     val remaining = items.count { !it.checked }
+    val author = app.session.family.member(list.createdBy)
+    val owner = when {
+        author == null || author.role != Role.CHILD -> ""
+        list.createdBy == app.session.uid -> " · ma liste"
+        else -> " · liste de ${author.name}"
+    }
     ListItem(
         headlineContent = { Text(list.name) },
-        supportingContent = { Text("${list.type.label} · $remaining à prendre/faire") },
+        supportingContent = { Text("${list.type.label} · $remaining à prendre/faire$owner") },
         leadingContent = { Text(if (list.type == ListType.SHOPPING) "🛒" else if (list.type == ListType.TODO) "✅" else "📝", fontSize = 24.sp) },
         modifier = Modifier.clickable(onClick = onClick),
     )
 }
 
 @Composable
-private fun NewListDialog(onDismiss: () -> Unit, onCreate: (String, ListType) -> Unit) {
+private fun NewListDialog(childNote: Boolean, onDismiss: () -> Unit, onCreate: (String, ListType) -> Unit) {
     var name by remember { mutableStateOf("") }
     var type by remember { mutableStateOf(ListType.SHOPPING) }
     AlertDialog(
@@ -131,6 +139,7 @@ private fun NewListDialog(onDismiss: () -> Unit, onCreate: (String, ListType) ->
                     ListType.entries.forEach { t -> FilterChip(type == t, { type = t }, label = { Text(t.label) }) }
                 }
                 if (type == ListType.SHOPPING) Text("Les articles seront classés automatiquement par rayon.", style = MaterialTheme.typography.bodySmall)
+                if (childNote) Text("Tes parents pourront aussi voir cette liste.", style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onCreate(name.trim(), type); onDismiss() }) { Text("Créer") } },
@@ -163,6 +172,8 @@ fun ListDetailScreen(nav: NavHostController, listId: String) {
     var confirmClear by remember { mutableStateOf(false) }
     val overrides = app.session.family.categoryOverrides
     val isShopping = list?.type == ListType.SHOPPING
+    // Un parent gère toutes les listes ; un enfant gère celles qu'il a créées.
+    val canManage = app.session.isParent || (list != null && list.createdBy == app.session.uid)
 
     fun add() {
         val raw = input.trim()
@@ -183,9 +194,9 @@ fun ListDetailScreen(nav: NavHostController, listId: String) {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Options") }
                 DropdownMenu(menu, { menu = false }) {
                     if (isShopping) DropdownMenuItem(text = { Text("Mode magasin") }, onClick = { menu = false; nav.navigate("store/$listId") })
-                    if (isShopping && app.session.isParent) DropdownMenuItem(text = { Text("Ordre des rayons de mon magasin") }, onClick = { menu = false; nav.navigate("storeOrder/$listId") })
+                    if (isShopping && canManage) DropdownMenuItem(text = { Text("Ordre des rayons de mon magasin") }, onClick = { menu = false; nav.navigate("storeOrder/$listId") })
                     DropdownMenuItem(text = { Text("Retirer les articles cochés") }, onClick = { menu = false; confirmClear = true })
-                    if (app.session.isParent) {
+                    if (canManage) {
                         DropdownMenuItem(text = { Text("Renommer") }, onClick = { menu = false; renaming = true })
                         DropdownMenuItem(text = { Text("Supprimer la liste") }, onClick = { menu = false; confirmDelete = true })
                     }
@@ -205,7 +216,8 @@ fun ListDetailScreen(nav: NavHostController, listId: String) {
             }
             if (app.session.isParent && list != null && app.session.family.children.isNotEmpty()) {
                 FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    app.session.family.children.forEach { child ->
+                    // On ne retire pas à un enfant l'accès à sa propre liste : il la perdrait.
+                    app.session.family.children.filter { it.uid != list.createdBy }.forEach { child ->
                         val on = child.uid in list.childAccess
                         FilterChip(on, { action { repo.setListAccess(list, child.uid, !on) } },
                             label = { Text(if (on) "${child.name} voit cette liste" else "Cachée à ${child.name}") })

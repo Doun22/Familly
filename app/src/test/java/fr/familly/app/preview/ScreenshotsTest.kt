@@ -43,6 +43,7 @@ import fr.familly.app.ui.screens.BirthdayDetailScreen
 import fr.familly.app.ui.screens.ChoresScreen
 import fr.familly.app.ui.screens.HomeScreen
 import fr.familly.app.ui.screens.ListDetailScreen
+import fr.familly.app.ui.screens.ListsScreen
 import fr.familly.app.ui.screens.MealsScreen
 import fr.familly.app.ui.screens.RecipeDetailScreen
 import fr.familly.app.ui.screens.StoreModeScreen
@@ -152,11 +153,17 @@ class ScreenshotsTest {
     )
 
     /** Dépôt factice : les écrans réels lisent ces données comme s'ils lisaient Firestore. */
-    private inner class FakeRepo(uid: String, role: Role) : FamilyRepository("f1", uid, role) {
+    private val allLists = listOf(
+        shopping,
+        FamilyList("todo", "À faire", ListType.TODO, createdBy = "papa", createdAt = 2),
+        FamilyList("college", "Affaires pour le collège", ListType.OTHER, listOf("lea"), createdBy = "lea", createdAt = 3),
+    )
+
+    private inner class FakeRepo(private val me: String, role: Role) : FamilyRepository("f1", me, role) {
         private fun <T> of(v: T): Flow<T> = MutableStateFlow(v)
         override fun calendars() = of(calendars)
         override fun events() = of(events)
-        override fun lists() = of(listOf(shopping, FamilyList("todo", "À faire", ListType.TODO, createdAt = 2)))
+        override fun lists() = of(allLists.filter { me != "lea" || "lea" in it.childAccess })
         override fun items(listId: String) = of(if (listId == "courses") items else emptyList())
         override fun recipes() = of(recipes)
         override fun meals(from: String, to: String) = of(meals.filter { it.date in from..to })
@@ -193,4 +200,6 @@ class ScreenshotsTest {
     @Test fun anniversaire() = shot("07_anniversaire", null) { BirthdayDetailScreen(it, "b1") }
     @Test fun anniversaireCache() = shot("08_anniversaire_vu_par_lea", null, uid = "lea") { BirthdayDetailScreen(it, "b2") }
     @Test fun taches() = shot("09_taches", null) { ChoresScreen(it) }
+    @Test fun listes() = shot("10_listes", "lists") { ListsScreen(it) }
+    @Test fun listesLea() = shot("11_listes_vu_par_lea", "lists", uid = "lea") { ListsScreen(it) }
 }
